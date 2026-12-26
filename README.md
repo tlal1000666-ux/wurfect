@@ -52,6 +52,6 @@ docker run --rm --env-file .env -p 127.0.0.1:3000:3000 -v worfect-data:/var/lib/
 
 ## معاينة المشروع
 
-يُنتج `node scripts/preview.mjs` نسخة معاينة للواجهة داخل `preview-build/`. الفرع `gh-pages` مخصص لعرض التصميم والبحث وتفاعل السلة فقط. لا يستقبل طلبات أو بيانات عملاء ولا يقدم لوحة الإدارة. يتطلب تشغيل المتجر الفعلي خادمًا مستقلًا يدعم Node.js وSQLite. راجع [حدود GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+تبني [عملية النشر](.github/workflows/store-preview.yml) [معاينة الواجهة](https://tlal1000666-ux.github.io/wurfect/) من `main` بعد نجاح الاختبارات عند تغيير الواجهة أو سكربت البناء أو ملف عملية النشر. تنشر العملية محتويات `preview-build/` فقط. لتوليدها محليًا شغّل `node scripts/preview.mjs`. يحتفظ فرع `gh-pages` بنسخة ثابتة منفصلة للمعاينة ولا يتحدث تلقائيًا. تعرض المعاينة التصميم والبحث وتفاعل السلة فقط. لا يستقبل طلبات أو بيانات عملاء ولا يقدم لوحة الإدارة. يتطلب تشغيل المتجر الفعلي خادمًا مستقلًا يدعم Node.js وSQLite. راجع [حدود GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 
 توجد تراخيص [خطوط Noto](public/fonts/LICENSE.txt) و[أيقونات Lucide](public/LUCIDE-LICENSE.txt) ضمن المشروع. الحقوق الخاصة بالعلامة والصور لأصحابها.
