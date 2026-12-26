@@ -1,0 +1,10 @@
+.env
+.env.*
+store-data/
+*.sqlite*
+*.db*
+*.log
+node_modules/
+.DS_Store
+*.pem
+preview-build/

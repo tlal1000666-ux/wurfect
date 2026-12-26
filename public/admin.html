@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة المتجر | Worfect Store</title>
+<link rel="stylesheet" href="store.css"><link rel="icon" href="favicon.svg">
+<script type="module" src="admin.js"></script>
+</head>
+<body class="manage"><header><div class="shell bar">
+<a class="logo" href="./" dir="ltr"><span>Worfect<i>✧</i></span><small>STORE</small></a>
+<a class="secondary sm" href="./">عرض المتجر</a>
+<button class="link" id="logout" hidden>تسجيل الخروج</button>
+</div></header>
+<main id="adminRoot">
+<form id="login" class="gate">
+<div class="lock"></div><h1>إدارة المتجر</h1>
+<p>تسعير الطلبات ومتابعة التجهيز وتحديث المنتجات.</p>
+<label>مفتاح الإدارة<input type="password" required dir="ltr" autocomplete="current-password" name="secret"></label>
+<button class="primary">دخول</button><p id="loginError" role="alert" class="error" hidden></p>
+</form>
+<section id="panel" class="manageContent" hidden>
+<div class="row manageTitle"><h1>لوحة المتجر</h1><button class="secondary sm" id="reload">تحديث</button></div>
+<div class="tabbar"><button class="chip" id="orders">الطلبات</button><button class="chip" id="items">المنتجات</button></div>
+<div class="stack admin"><div class="row wrap"><div class="search flex1"><input type="search" id="query" aria-label="بحث"></div><button class="primary sm" id="new" hidden>منتج جديد</button></div>
+<p id="notice" hidden role="status"></p><div id="rows" class="stack"></div>
+<button class="secondary" id="older" hidden>طلبات أقدم</button></div></section>
+</main>
+<dialog aria-labelledby="editorTitle"><div class="popup"><div class="modalhead"><h2 id="editorTitle">المنتج</h2><button class="icon" id="close" aria-label="إغلاق"></button></div><div class="scroll"><form id="edit" class="stack"></form></div></div></dialog>
+</body></html>
