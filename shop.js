@@ -1,8 +1,9 @@
-import { code, ranked, matchProduct, photo, labels, categories, egyptPhone, total, readToken, orderNumber, escapeHTML as esc, egp } from './core.js';
+import { provinces,defaults,limitFor,calcSubtotal,code, ranked, matchProduct, photo, labels, categories, egyptPhone, total, readToken, orderNumber, escapeHTML as esc, egp } from './core.js';
 import { icon } from './icons.js';
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
 const dialog=$('dialog'), search=$('header input'), select=$('#catalog select');
 const demo=document.documentElement.dataset.demo==='true';
+let settings=structuredClone(defaults);
 const key=demo?'worfect.demo.v1.':'worfect.store.v1.';
 function read(name,fallback){try{return JSON.parse(localStorage.getItem(key+name))??fallback}catch{return fallback}}
 function write(name,value){try{localStorage.setItem(key+name,JSON.stringify(value));return true}catch{return false}}
@@ -13,7 +14,7 @@ const action=(a,t,c='',extra='')=>'<button type="button" data-action="'+a+'" cla
 const labelled=(a,i,label,c='icon',s=20)=>action(a,icon(i,s),c,'aria-label="'+esc(label)+'"');
 const privateLink=t=>location.href.split('#')[0]+'#order='+t;
 const sourceCode=id=>location.href.split('#')[0]+'#item='+id;
-const selected=()=>Object.entries(cart).map(([id,qty])=>({p:byId.get(id),qty})).filter(x=>x.p&&!x.p.sold&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=99);
+const selected=()=>Object.entries(cart).map(([id,qty])=>({p:byId.get(id),qty})).filter(x=>x.p&&!x.p.sold&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=limitFor(x.p));
 const count=()=>selected().reduce((s,x)=>s+x.qty,0);
 const picture=(p,lazy=true)=>'<img '+(lazy?'loading="lazy"':'')+' alt="'+esc(p.name)+'" src="'+esc(photo(p))+'" width="480" height="480">';
 const itemName=(p)=>'<b>'+esc(p.name)+'</b>';
@@ -74,13 +75,14 @@ function catalog(reset=false){
   render();$('#catalog').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 function counter(id,qty){
-  return '<div class="counter">'+action('plus/'+id,icon('Plus',16),'','aria-label="زيادة الكمية" '+(qty>=99?'disabled':''))+'<span>'+qty+'</span>'+action('minus/'+id,icon('Minus',16),'','aria-label="تقليل الكمية" '+(qty<=1?'disabled':''))+'</div>';
+  const max=limitFor(byId.get(id==='detail'?activeProduct:id));
+  return '<div class="counter">'+action('plus/'+id,icon('Plus',16),'','aria-label="زيادة الكمية" '+(qty>=max?'disabled':''))+'<span>'+qty+'</span>'+action('minus/'+id,icon('Minus',16),'','aria-label="تقليل الكمية" '+(qty<=1?'disabled':''))+'</div>';
 }
 function product(id,qty=1){
   const p=byId.get(id);
   if(!p){resetHash();return flash('المنتج مش متاح دلوقتي.')}
   detailQty=qty;activeProduct=id;setHash('item='+id);
-  const note=(p.price==null&&p.old!=null?'السعر السابق من ٢٠٢٥ وممكن يتغيّر. ':'')+'هنراجع التوفر والسعر قبل موافقتك. لون العبوة أو تفاصيلها ممكن تختلف عن الصورة.';
+  const note=(p.stock!=null&&!p.sold?'المتاح '+p.stock+' قطعة. ':'')+(p.price==null&&p.old!=null?'السعر السابق من ٢٠٢٥ وممكن يتغيّر. ':'')+'هنراجع التوفر والسعر قبل موافقتك. لون العبوة أو تفاصيلها ممكن تختلف عن الصورة.';
   show('تفاصيل المنتج','<div class="detail"><div class="visual">'+picture(p,false)+favBtn(p)+'</div><div class="stack"><small>'+categories[p.cat]+' · <bdi>'+code(id)+'</bdi></small><h2>'+esc(p.name)+'</h2>'+price(p)+'<p dir="auto">'+esc(p.desc)+'</p><p class="note">'+note+'</p>'+
     (p.sold?'':'<div class="row">الكمية'+counter('detail',detailQty)+'</div>'+action('detailAdd',icon('ShoppingBag')+'أضيفي للسلة','primary'))+
     '<div class="row wrap">'+action('share/'+p.id,icon('Share2',17)+'مشاركة المنتج','link')+
@@ -89,30 +91,50 @@ function product(id,qty=1){
 function saveBasket(){cart=Object.fromEntries(selected().map(({p,qty})=>[p.id,qty]));write('cart',cart);pendingTicket='';render()}
 function addToCart(id,n){
   const p=byId.get(id);if(!p||p.sold)return;
-  cart[id]=Math.min(99,(cart[id]||0)+n);saveBasket();closeDialog();
+  if((cart[id]||0)+n>limitFor(p)){fail('المتاح حاليًا '+limitFor(p)+' قطعة فقط.');return}
+  cart[id]=Math.min(limitFor(p),(cart[id]||0)+n);saveBasket();closeDialog();
   flash('تمت الإضافة للسلة',action('cart','عرض السلة'));
 }
 function basket(){
   resetHash();activeProduct='';$('#toast').hidden=true;
   if(!count())return show('سلة التسوّق','<div class="empty">'+icon('ShoppingBag')+'<h3>السلة فاضية</h3>'+action('shop','تسوّقي المنتجات','primary')+'</div>');
   const lines=selected().map(({p,qty})=>'<div class="line">'+action('item/'+p.id,picture(p,false),'thumbOpen')+'<div class="flex1">'+itemName(p)+price(p)+counter(p.id,qty)+'</div>'+labelled('remove/'+p.id,'Trash2','حذف '+p.name,'icon remove',19)+'</div>').join('');
-  const text=ordering?'هنراجع التوفر والأسعار وتكلفة التوصيل. هتعرفي المبلغ النهائي قبل ما تأكدي.':'المعاينة بتعرض تجربة السلة بس. استقبال الطلبات مش مفعّل هنا.';
-  show('سلة التسوّق','<div class="stack"><div class="lines">'+lines+'</div><div class="row total"><span>المنتجات ('+count()+')</span><strong>بانتظار التسعير</strong></div><p class="note">'+text+'</p>'+
+  const subtotal=calcSubtotal(selected());
+  const text=ordering?'هنراجع التوفر والأسعار وتكلفة التوصيل. هتعرفي المبلغ النهائي قبل ما تأكدي.':(demo?'المعاينة بتعرض تجربة السلة بس. استقبال الطلبات مش مفعّل هنا.':'استقبال الطلبات متوقف مؤقتًا. احتفظي بالسلة لوقت لاحق.');
+  show('سلة التسوّق','<div class="stack"><div class="lines">'+lines+'</div><div class="row total"><span>المنتجات ('+count()+')</span><strong>'+(subtotal==null?'بانتظار التسعير':egp(subtotal))+'</strong></div><p class="note">'+text+'</p>'+
     (ordering?action('checkout','إتمام الطلب','primary'):'')+action('close','كمّلي التسوق','secondary')+'</div>');
 }
 const field=(name,label,attrs='')=>'<label>'+label+'<input name="'+name+'" '+attrs+'></label>';
 function checkout(){
   if(!ordering||!count())return basket();
-  mode='delivery';
-  show('إتمام الطلب','<form id="checkout" class="stack shopForm"><div class="choice">'+action('delivery','توصيل للبيت'+icon('Truck'),'','aria-pressed="true"')+action('pickup','استلام من المتجر'+icon('Store'),'','aria-pressed="false"')+'</div>'+
+  mode=settings.delivery?'delivery':'pickup';
+  const choices=(settings.delivery?action('delivery','توصيل للبيت'+icon('Truck'),'','aria-pressed="true"'):'')+
+    (settings.pickup?action('pickup','استلام من المتجر'+icon('Store'),'','aria-pressed="'+(mode==='pickup')+'"'):'');
+  show('إتمام الطلب','<form id="checkout" class="stack shopForm"><div class="choice">'+choices+'</div>'+
     field('name','الاسم بالكامل','required autocomplete="name" minlength="2" maxlength="90"')+
     field('phone','رقم الموبايل','dir="ltr" type="tel" autocomplete="tel" required maxlength="20" placeholder="01xxxxxxxxx"')+
-    '<label id="address">عنوان التوصيل بالتفصيل<textarea name="address" autocomplete="street-address" placeholder="المحافظة، المدينة، الشارع ورقم البيت" required minlength="6" maxlength="360"></textarea></label>'+
-    '<p class="note" id="pickup" hidden>الاستلام من شارع مجمع المصالح، الزقازيق، الشرقية. اتصلي قبل ما تتحركي.</p>'+
+    '<div id="address" class="stack"><label class="field">المحافظة<div class="select"><select required name="province" autocomplete="address-level1"><option value="">اختاري المحافظة</option>'+
+    provinces.map(n=>'<option>'+n+'</option>').join('')+'</select>'+icon('ChevronDown',16)+'</div></label>'+
+    '<label>عنوان التوصيل بالتفصيل<textarea name="address" autocomplete="street-address" placeholder="المدينة، الشارع، رقم البيت والدور" required minlength="6" maxlength="360"></textarea></label></div>'+
+    '<p class="note" id="pickup">الاستلام من '+esc(settings.address)+'. اتصلي قبل ما تتحركي.</p>'+
     '<label>ملاحظات <span class="opt-label">(اختياري)</span><textarea name="note" maxlength="350" placeholder="اللون أو أي تفاصيل إضافية"></textarea></label>'+
-    '<div class="summary">'+selected().map(({p,qty})=>'<div class="row"><span>'+esc(p.name)+'</span><bdi>× '+qty+'</bdi></div>').join('')+'</div>'+
-    '<small>الدفع نقدًا عند الاستلام. هنبعت بيانات الطلب للمتجر عشان يراجعها. السعر النهائي محتاج موافقتك من رابط المتابعة الخاص.</small>'+
+    '<div class="summary">'+selected().map(({p,qty})=>'<div class="row"><span>'+esc(p.name)+' × '+qty+'</span><bdi>'+(p.price==null?'عند التأكيد':egp(p.price*qty))+'</bdi></div>').join('')+
+    '<div class="row"><span>الشحن</span><bdi id="shippingAmount"></bdi></div><div class="row total" aria-live="polite"><span>الإجمالي المبدئي</span><bdi id="estimate"></bdi></div></div>'+
+    '<small>الدفع نقدًا عند الاستلام. هنستخدم بياناتك للتواصل والتجهيز. هتراجعي السعر النهائي من رابط المتابعة الخاص قبل موافقتك.</small>'+
     '<button class="primary" type="submit">إرسال الطلب للمراجعة</button>'+action('cart','الرجوع للسلة','link mid')+'</form>');
+  $('#address select').onchange=estimate;
+  adjustDelivery();
+}
+function adjustDelivery(){
+  $('#pickup').hidden=mode!=='pickup';$('#address').hidden=mode==='pickup';
+  $$('#address textarea,#address select').forEach(el=>el.disabled=mode==='pickup');
+  $$('.choice button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.action===mode)));
+  estimate();
+}
+function estimate(){
+  const i=provinces.indexOf($('#address select').value),fee=mode==='pickup'?0:settings.rates[i],subtotal=calcSubtotal(selected());
+  $('#shippingAmount').textContent=fee==null?(i<0?'اختاري المحافظة':'بعد المراجعة'):fee===0?'مجانًا':egp(fee);
+  $('#estimate').textContent=fee==null||subtotal==null?'بعد المراجعة':egp(fee+subtotal);
 }
 async function request(path,body){
   const res=await fetch(path,{method:body?'POST':'GET',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
@@ -137,7 +159,7 @@ function tracking(){
   const saved=tickets.filter(t=>readToken(t.key)).map(t=>action('receipt/'+t.key,'<bdi>'+orderNumber(t.id)+'</bdi>'+icon('Package'),'secondary sm')).join('');
   show('تتبّع طلبك','<div class="stack">'+(saved?'<p>طلباتك على الجهاز ده</p><div class="stack tickets">'+saved+'</div>':'<p>مفيش طلبات محفوظة هنا. افتحي رابط المتابعة اللي أخدتيه بعد إرسال الطلب.</p>')+
     '<form id="track" class="stack">'+field('ticket','رابط المتابعة الخاص','dir="ltr" required autocomplete="off" maxlength="500"')+'<button class="primary" type="submit">عرض الطلب</button></form>'+
-    '<a class="link mid" href="tel:01013537875">فقدتي الرابط؟ اتصلي بالمتجر</a></div>');
+    '<a class="link mid" href="tel:'+esc(settings.phone)+'">فقدتي الرابط؟ اتصلي بالمتجر</a></div>');
 }
 async function loadOrder(key){
   const ticket=readToken(key);
@@ -166,12 +188,13 @@ function askDecision(op){
 function information(){
   const faqs=[
     ['إزاي أعرف السعر النهائي؟','أي رقم جنبه «سعر سابق» من منشورات ٢٠٢٥. لما توصلك التسعيرة على رابط الطلب راجعي كل بند والشحن، واختاري التأكيد أو الإلغاء.'],
-    ['إيه طرق الاستلام؟','توصيل للعنوان بعد مراجعة التكلفة وإمكانية التوصيل، أو استلام من شارع مجمع المصالح بالزقازيق. اتصلي قبل ما تتحركي.'],
+    ['إيه طرق الاستلام؟',[settings.delivery?'توصيل للعنوان حسب المحافظة والتكلفة النهائية بعد المراجعة.':'',settings.pickup?'استلام من '+settings.address+'. اتصلي قبل ما تتحركي.':''].join(' ')],
     ['هدفع إمتى؟','الدفع نقدًا وقت الاستلام بعد موافقتك على السعر، من غير بيانات بطاقة.'],
     ['إزاي أراجع طلب أو ألغيه؟','من «تتبّع طلبك» أو الرابط الخاص قبل الموافقة على السعر. بعد التأكيد كلمي المحل لو محتاجة تعديل أو استبدال أو استرجاع.'],
+    ['الاستبدال والاسترجاع',settings.policy],
     ['إيه بياناتي اللي بتتحفظ؟','الاسم والتليفون والطلب وعنوان التوصيل لو اخترتيه بيتحفظوا عند المتجر للتجهيز والتواصل. روابط طلباتك والسلة والمفضلة بتتحفظ على جهازك. ما تشاركيش الرابط مع حد.']
   ];
-  show('الشحن والدفع',faqs.map(([q,a],i)=>'<details '+(i===0?'open':'')+'><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+'<div class="center"><a class="secondary" href="tel:01013537875">اتصلي بالمتجر</a></div>');
+  show('الشحن والدفع',faqs.map(([q,a],i)=>'<details '+(i===0?'open':'')+'><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join('')+'<div class="center"><a class="secondary" href="tel:'+esc(settings.phone)+'">اتصلي بالمتجر</a></div>');
 }
 async function handle(btn){
   const [name,id]=btn.dataset.action.split('/');
@@ -203,11 +226,11 @@ async function handle(btn){
     case 'plus':case 'minus':{
       const delta=name==='plus'?1:-1;
       if(id==='detail'){
-        detailQty=Math.min(99,Math.max(1,detailQty+delta));
+        detailQty=Math.min(limitFor(byId.get(activeProduct)),Math.max(1,detailQty+delta));
         btn.closest('.counter').outerHTML=counter('detail',detailQty);
       }else if(p){
         const scroll=$('.scroll').scrollTop;
-        cart[id]=Math.min(99,Math.max(1,cart[id]+delta));saveBasket();basket();$('.scroll').scrollTop=scroll;
+        cart[id]=Math.min(limitFor(p),Math.max(1,cart[id]+delta));saveBasket();basket();$('.scroll').scrollTop=scroll;
       }
       break;
     }
@@ -219,9 +242,7 @@ async function handle(btn){
     }
     case 'checkout':checkout();break;
     case 'pickup':case 'delivery':
-      mode=name;$('#pickup').hidden=mode!=='pickup';$('#address').hidden=mode==='pickup';
-      $('#address textarea').disabled=mode==='pickup';
-      $$('.choice button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));break;
+      mode=name;adjustDelivery();break;
     case 'receipt':await loadOrder(id);break;
     case 'decision':askDecision(id);break;
     case 'complete':{
@@ -250,9 +271,11 @@ document.addEventListener('submit',async e=>{
     }
   }catch(err){fail(err.message)}
 });
-$$('.filters .chip').forEach((b,i)=>b.addEventListener('click',()=>{
-  category=i;limit=16;render();b.scrollIntoView({block:'nearest',inline:'nearest'});
-}));
+$('.filters').onclick=e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  category=$$('.filters .chip').indexOf(b);limit=16;render();
+  b.scrollIntoView({block:'nearest',inline:'nearest'});
+};
 select.onchange=()=>{limit=16;render()};
 search.oninput=()=>{limit=16;category=0;favorites=false;render()};
 function deepLink(){
@@ -260,11 +283,40 @@ function deepLink(){
   else if(location.hash.startsWith('#order=')&&!demo)loadOrder(location.hash).catch(e=>{tracking();fail(e.message)});
   else if(dialog.open)closeDialog();
 }
+function configure(s){
+  settings={...defaults,...s};
+  categories.splice(0,categories.length,...settings.groups);
+  const tabs=$$('.filters .chip');
+  categories.forEach((name,i)=>{
+    let button=tabs[i];
+    if(!button){button=document.createElement('button');button.className='chip';$('.filters').append(button)}
+    const svg=button.querySelector('svg')?.outerHTML||icon('ShoppingBag',18);
+    button.innerHTML=svg+esc(name);
+  });
+  if(demo)return;
+  $('.copy h1').textContent=settings.headline;$('.copy p').textContent=settings.subtitle;
+  const info=$('.contact');
+  const put=(el,value)=>{const symbol=el.querySelector('svg');el.replaceChildren();if(symbol)el.append(symbol);el.append(document.createTextNode(value))};
+  put(info.querySelector('p'),settings.address);
+  const [tel,email,fb]=info.querySelectorAll('a');
+  tel.href='tel:'+settings.phone;tel.querySelector('bdi').textContent=settings.phone;
+  if(settings.email){put(email,settings.email);email.href='mailto:'+settings.email}else email.remove();
+  if(settings.facebook)fb.href=settings.facebook;else fb.remove();
+  if(!ordering)$('.announcement').textContent='استقبال الطلبات متوقف مؤقتًا · تقدري تتصفحي المنتجات';
+  else if(!settings.delivery||!settings.pickup)$('.announcement').textContent=(settings.delivery?'توصيل للبيت':'الاستلام من المتجر')+' · الدفع عند الاستلام';
+  if(!settings.showOld||!list.some(p=>p.old!=null&&p.price==null))$('.footnote').textContent='هنراجع السعر والشحن معاكي قبل تأكيد الطلب. الدفع عند الاستلام.';
+}
 async function start(){
-  let data;
-  try{if(!demo)data=await request('api/catalog')}catch{}
-  if(!data?.items)data={items:await request('catalog.json'),ordering:false};
+  const data=demo?{items:await request('catalog.json'),ordering:false}:await request('api/catalog');
   list=data.items;byId=new Map(list.map(p=>[p.id,p]));ordering=data.ordering===true&&!demo;
+  configure(data.settings);
+  let adjusted=false;
+  for(const [id,qty] of Object.entries(cart)){
+    const p=byId.get(id);
+    if(!p||p.sold||!Number.isInteger(qty)||qty<1){delete cart[id];adjusted=true}
+    else if(qty>limitFor(p)){cart[id]=limitFor(p);adjusted=true}
+  }
+  if(adjusted){saveBasket();flash('عدّلنا السلة حسب المخزون الحالي. راجعي الكميات.')}
   render();deepLink();window.addEventListener('hashchange',deepLink);
 }
 start().catch(()=>{$('#empty').textContent='حصلت مشكلة في تحميل المنتجات. حدّثي الصفحة وحاولي تاني.'});
