@@ -62,3 +62,23 @@ button.metric:hover{box-shadow:0 5px 18px #65243914;transform:translateY(-2px)}
  #rows .orderBox .short{max-width:100%}
  .manage .tabbar .chip{white-space:normal}
 }
+
+#login{gap:12px}
+#login small{text-align:start;color:#684553}
+#login input{font-family:WArabic,Arial,sans-serif}
+#activation input[dir=ltr]::placeholder{direction:rtl;text-align:right}
+#security .modalhead h2{font-size:1.18rem}
+#closeSecurity{font-size:1.75rem}
+.entry:has(#activation:not([hidden])){margin-top:clamp(15px,4vh,55px)}
+.entry:has(#activation:not([hidden])) .gate{padding-block:24px;gap:10px}
+.entry:has(#activation:not([hidden])) .lock{width:44px;height:44px}
+.entry:has(#activation:not([hidden])) .art img{object-position:11% center}
+.toolbarAccount{justify-content:end}
+@media(max-width:760px){
+  .entry:has(#activation:not([hidden])) .art{min-height:85px;height:14vh}
+  .entry:has(#activation:not([hidden])) .art img{object-position:left 54%}
+  .entry:has(#activation:not([hidden])) .lock{display:none}
+  .entry:has(#activation:not([hidden])) .gate{padding-block:17px}
+  .toolbarAccount{gap:6px;justify-content:start}
+  .manageTitle{flex-wrap:wrap}
+}

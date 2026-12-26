@@ -1,3 +1,4 @@
+import {managerGate,configured} from './manager.mjs';
 import { defaults, provinces, egyptPhone, forward, total, readToken, norm } from '../public/core.js';
 
 const lower=v=>String(v??'').trim().toLowerCase();
@@ -93,39 +94,30 @@ export const htmlHeaders={
   'Content-Security-Policy':"default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 };
 
-// The hosted adapter supplies identity from the platform. Never accept an email from a request body.
+// Store authorization is independent of customer browsing and the hosting account.
 export async function storeAPI(req,context){
   try{
-    const {db,bucket,seed,identity,adminEmail,adminLogin,localAuth,origin,client}=context;
+    const {db,bucket,seed,localAuth,origin,client}=context;
     const url=new URL(req.url), path=url.pathname, get=req.method==='GET', post=req.method==='POST';
     const sql=(query,...params)=>params.length?db.prepare(query).bind(...params):db.prepare(query);
     const first=(...a)=>sql(...a).first();
     const all=async(...a)=>(await sql(...a).all()).results;
     const local=typeof localAuth==='function';
-    const active=local?context.enabled===true:validContact(lower(adminEmail))&&!!lower(adminLogin);
-    const owner=active&&!local&&!!identity?.userId&&lower(identity.email)===lower(adminEmail);
+    const active=local?context.enabled===true:configured(context);
     const securePath=path.startsWith('/api/admin/');
     const reqOrigin=req.headers.get('origin');
     requireThat(!reqOrigin||reqOrigin===(origin||url.origin),'الطلب من مصدر غير متاح.',403);
     requireThat(!['cross-site','same-site'].includes(req.headers.get('sec-fetch-site'))||(!post&&!securePath),'الطلب من مصدر غير متاح.',403);
     requireThat(get||post,'طريقة غير مدعومة.',405);
-    if(path==='/api/access'&&get){
-      if(local)return json({kind:'local',configured:active});
-      return json({kind:'hosted',configured:active,signedIn:!!identity?.userId,eligible:!!owner});
+    if(!local&&(securePath||path==='/api/access')){
+      const reply=await managerGate(req,context,{first,sql,body:jsonBody,throttle});
+      if(reply)return json(reply);
     }
+    if(local&&path==='/api/access'&&get)return json({kind:'local',configured:active});
     if(securePath){
-      const alias=req.headers.get('x-store-login');
-      const approved=active&&(local?localAuth(req):owner&&lower(alias)===lower(adminLogin));
-      if(!approved){throttle(client,'admin',15);requireThat(false,'الدخول متاح لحساب الإدارة المخصّص فقط. راجع الحساب واسم الدخول.',401)}
-      if(!local){
-        // Bind the authenticated principal only after both the owner email and internal login match.
-        const pinned=await first('SELECT value FROM profile WHERE name=?','operator');
-        const uid=identity.userId;
-        if(!pinned&&post&&path==='/api/admin/enter'){
-          await sql('INSERT INTO profile (name,value) VALUES (?,?) ON CONFLICT(name) DO NOTHING','operator',uid).run();
-        }
-        const record=pinned||await first('SELECT value FROM profile WHERE name=?','operator');
-        requireThat(record?.value===uid,'سجّل الدخول بحساب الإدارة المرتبط بالمتجر.',403);
+      if(local&&(!active||!localAuth(req))){
+        throttle(client,'admin',12);
+        requireThat(false,'راجع بيانات الدخول.',401);
       }
       if(path==='/api/admin/enter'&&post){await jsonBody(req);return json({ok:true})}
     }

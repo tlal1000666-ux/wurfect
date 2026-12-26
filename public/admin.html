@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#76283f"><meta name="robots" content="noindex,nofollow">
 <title>إدارة وورفيكت | Worfect Store</title>
-<link rel="stylesheet" href="/store.css"><link rel="stylesheet" href="/admin.css"><link rel="icon" href="/favicon.svg">
-<script type="module" src="/admin.js"></script>
+<link rel="stylesheet" href="/store.css"><link rel="stylesheet" href="/admin.css?v=2"><link rel="icon" href="/favicon.svg">
+<script type="module" src="/admin.js?v=2"></script>
 </head>
 <body class="manage">
 <header><div class="shell bar">
@@ -19,21 +19,22 @@
   <div class="gate">
     <div class="lock"></div>
     <h1>إدارة وورفيكت</h1><p id="intro" role="status">بنتحقّق من صلاحية الدخول…</p>
-    <a id="signin" class="primary" href="SIGNIN_TARGET" target="_top" hidden>الدخول بحساب ChatGPT</a>
-    <form id="login" class="stack" hidden>
-      <label id="aliasField">اسم دخول الإدارة<input type="text" name="username" autocapitalize="none" dir="ltr" autocomplete="username" spellcheck="false" maxlength="120" required></label>
-      <label id="secretField" hidden>مفتاح الإدارة المحلي<input type="password" dir="ltr" autocomplete="current-password" name="secret"></label>
-      <button class="primary" type="submit">فتح لوحة الإدارة</button>
+    <form id="login" class="stack" method="post" hidden>
+      <label>اسم دخول الإدارة<input type="text" name="username" autocapitalize="none" dir="ltr" autocomplete="username" spellcheck="false" maxlength="120" required></label>
+      <label id="activation" hidden>كود التفعيل الخاص<input type="text" name="code" dir="ltr" autocomplete="one-time-code" placeholder="الصق الكود من ملف التفعيل" autocapitalize="none" spellcheck="false" maxlength="100" disabled></label>
+      <label><span id="passwordTitle">كلمة السر</span><input type="password" dir="auto" autocomplete="current-password" name="secret" maxlength="160" required></label>
+      <label id="repeat" hidden>تأكيد كلمة السر<input type="password" dir="auto" autocomplete="new-password" name="repeat" maxlength="160" disabled></label>
+      <small id="rule" hidden>اختار كلمة سر من ١٥ حرف على الأقل. احتفظ بيها في مكان خاص.</small>
+      <button class="primary" type="submit">دخول</button>
     </form>
     <p id="loginError" role="alert" class="error" hidden></p>
-    <a id="change" class="link" href="SIGNOUT_TARGET" target="_top" hidden>تبديل الحساب</a>
     <button id="retry" class="link" hidden>إعادة المحاولة</button>
   </div>
 </section>
 <section id="panel" class="manageContent" hidden>
   <div class="row manageTitle">
     <div><h1>لوحة المتجر</h1><div class="state" id="state"></div></div>
-    <button class="secondary sm" id="reload">تحديث</button>
+    <div class="row wrap toolbarAccount"><button class="link" id="changeKey" hidden>تغيير كلمة السر</button><button class="secondary sm" id="reload">تحديث</button></div>
   </div>
   <div id="metrics"></div>
   <div class="tabbar" aria-label="أقسام الإدارة">
@@ -53,4 +54,14 @@
 </section>
 </main>
 <dialog aria-labelledby="editorTitle"><div class="popup"><div class="modalhead"><h2 id="editorTitle">المنتج</h2><button class="icon" id="close" aria-label="إغلاق"></button></div><div class="scroll"><form id="edit" class="stack"></form></div></div></dialog>
+<dialog id="security" aria-labelledby="securityTitle"><div class="popup">
+  <div class="modalhead"><h2 id="securityTitle">تغيير كلمة السر</h2><button type="button" id="closeSecurity" class="icon" aria-label="إغلاق">×</button></div>
+  <div class="scroll"><form class="stack" id="newPassword" method="post">
+    <label>كلمة السر الحالية<input type="password" name="current" autocomplete="current-password" maxlength="160" dir="auto" required></label>
+    <label>كلمة السر الجديدة<input type="password" name="next" autocomplete="new-password" maxlength="160" dir="auto" required></label>
+    <label>تأكيد كلمة السر الجديدة<input type="password" name="repeat" autocomplete="new-password" maxlength="160" dir="auto" required></label>
+    <small>استخدم ١٥ حرف على الأقل. بعد الحفظ هتدخل بالكلمة الجديدة.</small>
+    <div class="error" id="passwordError" hidden role="alert"></div><button type="submit" class="primary">حفظ كلمة السر</button>
+  </form></div>
+</div></dialog>
 </body></html>

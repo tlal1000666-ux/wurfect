@@ -14,6 +14,7 @@ for(const file of readdirSync(join(root,'public'))){
   cpSync(join(root,'public',file),join(output,relative),{recursive:true});
 }
 cpSync(join(root,'public/core.js'),join(output,'service/core.js'));
+cpSync(join(root,'service/manager.mjs'),join(output,'service/manager.mjs'));
 write('service/store.mjs',readFileSync(join(root,'service/store.mjs'),'utf8').replace("'../public/core.js'","'./core.js'"));
 write("app/layout.tsx",`export const metadata={title:"Worfect Store | وورفيكت",description:"متجر وورفيكت بالزقازيق، التسوق ومتابعة الطلبات."};
 export default function Layout({children}:{children:React.ReactNode}){return <html lang="ar" dir="rtl"><body>{children}</body></html>}`);
@@ -24,23 +25,19 @@ export function GET(){return new Response(page,{headers:htmlHeaders})}
 `);
 write("app/admin/route.ts",`import page from "../../web/admin.html?raw";
 import {htmlHeaders} from "../../service/store.mjs";
-import {chatGPTSignInPath,chatGPTSignOutPath} from "../chatgpt-auth";
 export const dynamic="force-dynamic";
 export function GET(){
- const content=page.replace("SIGNIN_TARGET",chatGPTSignInPath("/admin")).replace("SIGNOUT_TARGET",chatGPTSignOutPath("/admin"));
- return new Response(content,{headers:{...htmlHeaders,'X-Robots-Tag':'noindex, nofollow'}});
+ return new Response(page,{headers:{...htmlHeaders,'X-Robots-Tag':'noindex, nofollow'}});
 }
 `);
 write("app/api/[...path]/route.ts",`import {env} from "cloudflare:workers";
-import {getChatGPTUser} from "../../chatgpt-auth";
 import {storeAPI} from "../../../service/store.mjs";
 import seed from "../../../service/catalog.json";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
- const path=new URL(request.url).pathname;
- const identity=path==="/api/access"||path.startsWith("/api/admin/")?await getChatGPTUser():null;
  return storeAPI(request,{
-  db:env.DB,bucket:env.BUCKET,seed,identity,adminEmail:env.ADMIN_EMAIL,adminLogin:env.ADMIN_LOGIN,
+  db:env.DB,bucket:env.BUCKET,seed,adminLogin:env.ADMIN_LOGIN,
+  pepper:env.ADMIN_PEPPER,activation:env.ADMIN_ACTIVATION,
   origin:env.SHOP_ORIGIN,client:request.headers.get("cf-connecting-ip")||"shared"
  });
 }
@@ -48,7 +45,7 @@ export const POST=GET;
 `);
 write("cloudflare-env.d.ts",`declare namespace Cloudflare {
   interface Env {
-    ADMIN_EMAIL?: string; ADMIN_LOGIN?: string; SHOP_ORIGIN?: string;
+    ADMIN_PEPPER?: string; ADMIN_ACTIVATION?: string; ADMIN_LOGIN?: string; SHOP_ORIGIN?: string;
     DB?: D1Database;
     BUCKET?: R2Bucket;
   }

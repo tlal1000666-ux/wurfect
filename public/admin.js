@@ -1,3 +1,4 @@
+import {checkNewPassword,storeKey,freshSalt} from './manager-key.js';
 import {categories, provinces, digits, norm, code, labels, orderNumber, escapeHTML as esc, egp, piastres, forward, total, photo,matchProduct} from './core.js';
 import {icon} from './icons.js';
 const $=q=>document.querySelector(q), dialog=$('dialog'), tabs=['orders','items','shipping','settings'];
@@ -20,61 +21,117 @@ function warn(message){
 async function api(route,params){
   const headers={'Content-Type':'application/json','X-Store-Login':login};
   if(key)headers.Authorization='Bearer '+key;
-  const res=await fetch('/api/admin/'+route,{headers,credentials:'same-origin',cache:'no-store',method:params?'POST':'GET',body:params?JSON.stringify(params):undefined});
+  const res=await fetch('/api/admin/'+route,{headers,credentials:'omit',cache:'no-store',method:params?'POST':'GET',body:params?JSON.stringify(params):undefined});
   const data=await res.json().catch(()=>null);
   if(!res.ok||!data){
     if((res.status===403||res.status===401)&&unlocked){leave();inspect()}
-    throw Error(data?.error||'تعذّر الاتصال بالمتجر.');
+    throw Object.assign(Error(data?.error||'تعذّر الاتصال بالمتجر.'),{status:res.status});
   }
   return data;
 }
-async function inspect(){
-  warn('');$('#retry').hidden=true;$('#login').hidden=true;$('#signin').hidden=true;$('#change').hidden=true;
-  const intro=$('#intro');
+let timer,lastUse=0;
+const lockDelay=20*60*1000;
+function resetClock(){
+  if(!unlocked)return;
+  const now=Date.now();
+  if(lastUse&&now-lastUse>=lockDelay){lock();return}
+  lastUse=now;
+  clearTimeout(timer);timer=setTimeout(lock,lockDelay);
+}
+function lock(){
+  leave();inspect('تم قفل الإدارة بعد فترة من عدم الاستخدام. سجّل الدخول تاني.');
+}
+for(const event of ['keydown','pointerdown','scroll'])window.addEventListener(event,resetClock,{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{
+  if(unlocked&&!document.hidden&&Date.now()-lastUse>=lockDelay)lock();
+});
+async function inspect(message=''){
+  warn('');$('#retry').hidden=true;$('#login').hidden=true;
+  const intro=$('#intro'),form=$('#login'),fields=form.elements;
   try{
-    const r=await fetch('/api/access',{cache:'no-store'});
+    const r=await fetch('/api/access',{cache:'no-store',credentials:'omit'});
     if(!r.ok)throw Error();
     access=await r.json();
     if(!access.configured){intro.textContent='الإدارة لسه محتاجة إعداد على الخادم.';return}
-    const local=access.kind==='local';
-    $('#secretField').hidden=!local;$('#login').elements.secret.required=local;
-    $('#login').elements.username.required=!local;
-    if(local){
-      intro.textContent='أدخل مفتاح الإدارة الخاص بالخادم واسم الدخول إن كان مفعّلًا.';
-      $('#login').hidden=false;return;
+    const local=access.kind==='local',setup=access.setup===true;
+    if(!local&&access.kind!=='manager')throw Error();
+    if(setup&&access.expired){
+      intro.textContent='انتهت صلاحية كود التفعيل. اطلب كود جديد من مالك الاستضافة.';
+      $('#retry').hidden=false;return;
     }
-    if(!access.signedIn){
-      intro.textContent='سجّل الدخول بحساب ChatGPT المرتبط بالمتجر، وبعدها اكتب اسم دخول الإدارة.';
-      $('#signin').hidden=false;return;
-    }
-    $('#change').hidden=false;
-    if(!access.eligible){
-      intro.textContent='الحساب الحالي مش مخصّص لإدارة المتجر. اختار حساب المالك للدخول.';return;
-    }
-    intro.textContent='تم التحقّق من حسابك. اكتب اسم الدخول الخاص بالمتجر للمتابعة.';
+    $('#activation').hidden=$('#repeat').hidden=$('#rule').hidden=!setup;
+    fields.code.disabled=fields.repeat.disabled=!setup;
+    fields.code.required=fields.repeat.required=setup;
+    fields.username.required=!local;
+    fields.secret.autocomplete=setup?'new-password':'current-password';
+    $('#passwordTitle').textContent=local?'مفتاح الإدارة المحلي':setup?'كلمة السر الجديدة':'كلمة السر';
+    form.querySelector('button').textContent=setup?'تفعيل الإدارة والدخول':'دخول';
+    intro.textContent=message||(setup?'أول مرة بس، استخدم كود التفعيل الخاص بالمتجر واختار كلمة السر.':
+      local?'أدخل مفتاح الإدارة المحلي واسم الدخول لو مفعّل.':'ادخل باسم الإدارة وكلمة السر الخاصة بالمتجر.');
     $('#login').hidden=false;
-  }catch{intro.textContent='تعذّر التحقق من الحساب. جرّب تاني.';$('#retry').hidden=false}
+  }catch{intro.textContent='تعذّر الاتصال بالمتجر. جرّب تاني.';$('#retry').hidden=false}
 }
 function leave(){
-  unlocked=false;key='';login='';sequence++;rows=[];selectedRows=[];summary=null;editing=null;loaded=false;
+  clearTimeout(timer);lastUse=0;unlocked=false;key='';login='';sequence++;rows=[];selectedRows=[];summary=null;editing=null;loaded=false;
   for(const s of ['#rows','#metrics','#state','#edit'])$(s).replaceChildren();
-  dialog.close();$('#query').value='';$('#panel').hidden=$('#logout').hidden=true;
+  dialog.close();$('#security').close();$('#newPassword').reset();
+  $('#query').value='';$('#panel').hidden=$('#logout').hidden=$('#changeKey').hidden=true;
   $('#entry').hidden=false;$('#login').reset();warn('');notice('');
 }
-$('#logout').onclick=()=>{leave();if(access?.kind==='hosted')$('#change').click();else inspect()};
+$('#logout').onclick=()=>{leave();inspect('سجّلت الخروج من الإدارة.')};
 window.addEventListener('pagehide',leave);
 window.addEventListener('pageshow',e=>{if(e.persisted)inspect()});
-$('#retry').onclick=inspect;
+$('#retry').onclick=()=>inspect();
 $('#login').onsubmit=async e=>{
   e.preventDefault();warn('');
-  const form=e.target,button=form.querySelector('button');button.disabled=true;
-  key=form.elements.secret.value.trim();login=form.elements.username.value.trim().toLowerCase();
+  const form=e.target,fields=form.elements,button=form.querySelector('button');
+  if(button.disabled)return;
+  button.disabled=true;
+  const setup=access.setup===true,local=access.kind==='local';
+  let activated=false;
+  login=fields.username.value.trim().toLowerCase();
   try{
-    if(!/^[\x21-\x7e]*$/.test(login))throw Error('اكتب اسم الدخول بالحروف الإنجليزية.');
-    await api('enter',{});await reload('orders');
+    if(!/^[\x21-\x7e]*$/.test(login)||(!local&&!login))throw Error('اكتب اسم الدخول بالحروف الإنجليزية.');
+    if(setup)checkNewPassword(fields.secret.value,fields.repeat.value);
+    const salt=setup?freshSalt():access.salt;
+    key=local?fields.secret.value.trim():await storeKey(fields.secret.value,salt);
+    if(setup){
+      await api('activate',{salt,code:fields.code.value.trim()});
+      activated=true;access={...access,setup:false,salt};
+    }else await api('enter',{});
+    await reload('orders');
     if(!summary)return;
     unlocked=true;form.reset();$('#entry').hidden=true;$('#panel').hidden=$('#logout').hidden=false;
-  }catch(ex){key='';login='';warn(ex.message)}
+    $('#changeKey').hidden=local;resetClock();
+    if(activated)notice('تم التفعيل. استخدم اسم الدخول وكلمة السر بس من المرة الجاية.');
+  }catch(ex){
+    key='';login='';
+    if(activated){form.reset();await inspect('اتحفظت كلمة السر. ادخل بيها دلوقتي.')}
+    else if(ex.status===409){form.reset();await inspect()}
+    else warn(ex.message);
+  }finally{button.disabled=false}
+};
+const security=$('#security');
+$('#changeKey').onclick=()=>{
+  $('#passwordError').hidden=true;$('#newPassword').reset();security.showModal();
+};
+$('#closeSecurity').onclick=()=>security.close();
+security.addEventListener('close',()=>$('#newPassword').reset());
+$('#newPassword').onsubmit=async e=>{
+  e.preventDefault();
+  const f=e.target,fields=f.elements,button=f.querySelector('button'),problem=$('#passwordError');
+  if(!unlocked||button.disabled)return;
+  problem.hidden=true;button.disabled=true;
+  try{
+    checkNewPassword(fields.next.value,fields.repeat.value);
+    const current=await storeKey(fields.current.value,access.salt);
+    if(current!==key)throw Error('كلمة السر الحالية غير صحيحة.');
+    if(fields.next.value.normalize('NFC')===fields.current.value.normalize('NFC'))throw Error('اختار كلمة سر مختلفة.');
+    const salt=freshSalt(),credential=await storeKey(fields.next.value,salt);
+    if(!security.open||!unlocked||current!==key)return;
+    await api('password',{salt,credential});
+    leave();await inspect('تم تغيير كلمة السر. سجّل الدخول بالكلمة الجديدة.');
+  }catch(err){problem.textContent=err.message;problem.hidden=false}
   finally{button.disabled=false}
 };
 function metrics(data){
