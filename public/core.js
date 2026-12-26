@@ -19,7 +19,7 @@ export function egyptPhone(n){
 }
 export const escapeHTML=v=>String(v??'').replace(/[<>&"']/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[k]));
 export const matchProduct=(p,q)=>{const s=norm([p.name,p.desc,code(p.id),categories[p.cat]].join(' '));return norm(q).split(' ').every(word=>s.includes(word))};
-export const photo=p=>p.photo?('media/'+p.id+'?v='+p.photo):'p/'+p.id+'.webp';
+export const photo=p=>p.photo?('api/media/'+p.id+'?v='+p.photo):'p/'+p.id+'.webp';
 export const productPrice=p=>p.price??(p.old==null?null:p.old*100);
 export function ranked(list,sort){
   if(sort==='name')return list.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
@@ -33,3 +33,15 @@ export function readToken(input){
 }
 export const orderNumber=id=>'W-'+String(id).padStart(5,'0');
 export const total=order=>order.items.reduce((t,i)=>t+i.qty*i.unit,order.shipping);
+
+export const provinces=['القاهرة','الجيزة','الإسكندرية','الشرقية','القليوبية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','البحر الأحمر','مطروح','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','الوادي الجديد'];
+export const defaults={
+ rev:0,enabled:true,pickup:true,delivery:true,showOld:true,
+ phone:'01013537875',email:'worfectstore@gmail.com',address:'شارع مجمع المصالح، الزقازيق، الشرقية',
+ facebook:'https://www.facebook.com/profile.php?id=61567124150233',
+ headline:'جمالك على ذوقك',subtitle:'من ألوان مكياجك لعطرك المفضّل، اختاري اللي يشبهك.',
+ policy:'للاستبدال أو الاسترجاع تواصلي مع المتجر برقم الطلب وتفاصيل المنتج.',
+ groups:[...categories],rates:provinces.map(()=>null)
+};
+export const limitFor=p=>Math.min(99,p?.stock??99);
+export const calcSubtotal=lines=>lines.every(({p})=>p.price!=null)?lines.reduce((s,{p,qty})=>s+qty*p.price,0):null;

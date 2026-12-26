@@ -3,4 +3,6 @@
 !public/**
 !package.json
 !server.mjs
+!service/
+!service/**
 !Dockerfile
